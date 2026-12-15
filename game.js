@@ -254,6 +254,7 @@ function loop(ts) {
     }
   }
   draw();
+  if (gameOver) return; // endGame() fue llamado durante este frame: no reanudar el bucle
   animId = requestAnimationFrame(loop);
 }
 
