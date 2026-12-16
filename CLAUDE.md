@@ -12,13 +12,14 @@ Vanilla JavaScript Tetris (HTML5 Canvas + CSS). No dependencies, no build step, 
 
 ## Architecture
 
-All game logic lives in a single script, `game.js` (loaded as a classic script from `index.html`, `'use strict'`). `index.html` defines the DOM it looks up by id (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`); renaming an id there requires updating the lookups at the top of `game.js`.
+All game logic lives in a single script, `game.js` (loaded as a classic script from `index.html`, `'use strict'`). `index.html` defines the DOM it looks up by id (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`, `theme-btn`, `skin-select`); renaming an id there requires updating the lookups at the top of `game.js`.
 
 Key design points:
 - **Global mutable state**: `board`, `current`, `next`, `score`, `lines`, `level`, `paused`, `gameOver`, etc. are module-level `let`s, reset by `init()` (which is also the restart handler).
 - **Piece encoding**: `PIECES[i]` are matrices whose non-zero cells hold the piece type index (1–7), which doubles as the index into `COLORS`. The board stores the same indices (0 = empty).
+- **Skins**: `SKINS` (`retro`, `neon`, `pastel`, `pixel`), each with `colors[]`, `drawBlock(ctx, px, py, size, color, alpha)`, `grid` and `background` (`null` = follow the light/dark CSS variables). The global `drawBlock` delegates to the current skin; `applySkin()` redraws both canvases and the choice persists in `localStorage` (`tetris-skin`).
 - **Game loop**: `loop(ts)` is a `requestAnimationFrame` loop that accumulates `dropAccum` and applies gravity when it exceeds `dropInterval`, then redraws. Pause and game over stop it via `cancelAnimationFrame(animId)`; unpausing restarts it with a fresh `lastTime`.
 - **Piece lifecycle**: `lockPiece()` → `merge()` → `clearLines()` (updates lines/score/level/`dropInterval`) → `spawn()` (promotes `next`, ends the game if the new piece collides).
 - **Rotation**: `rotateCW` plus horizontal wall kicks `[0, -1, 1, -2, 2]` in `tryRotate()`.
 - **Scoring**: `LINE_SCORES` × level; soft drop +1 per cell, hard drop +2 per cell. Level = `floor(lines/10)+1`; `dropInterval = max(100, 1000 - (level-1)*90)`.
-- **Input**: a single `keydown` listener (arrows, `X` rotate, `Space` hard drop, `P` pause) that calls `updateHUD()` after every key.
+- **Input**: a single `keydown` listener (arrows, `X` rotate, `Space` hard drop, `P` pause) that calls `updateHUD()` after every key. `#skin-select` has its own `keydown` handler that blocks and blurs it during play (and always for `P`), so game keys never change the skin.
