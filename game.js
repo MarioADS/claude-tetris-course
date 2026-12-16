@@ -28,6 +28,12 @@ const PIECES = [
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
 
+const RECORDS_KEY = 'tetris-records';
+const BEST_COMBO_KEY = 'tetris-best-combo';
+const MAX_LINES_KEY = 'tetris-max-lines';
+const MAX_RECORDS = 5;
+const DEFAULT_NAME = 'Jugador';
+
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
@@ -42,6 +48,7 @@ const restartBtn = document.getElementById('restart-btn');
 const themeBtn = document.getElementById('theme-btn');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let combo, maxCombo; // bloqueos consecutivos que limpian líneas
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -138,7 +145,9 @@ function softDrop() {
 
 function lockPiece() {
   merge();
+  const linesBefore = lines;
   clearLines();
+  updateCombo(lines - linesBefore);
   spawn();
 }
 
@@ -225,6 +234,7 @@ function endGame() {
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
   overlay.classList.remove('hidden');
+  showGameOverRecords();
 }
 
 function togglePause() {
@@ -267,6 +277,9 @@ function init() {
   gameOver = false;
   dropInterval = 1000;
   dropAccum = 0;
+  combo = 0;
+  maxCombo = 0;
+  hideGameOverRecords();
   lastTime = performance.now();
   next = randomPiece();
   spawn();
@@ -276,7 +289,184 @@ function init() {
   animId = requestAnimationFrame(loop);
 }
 
+/* ---- Tabla de récords ---- */
+
+const startScreen = document.getElementById('start-screen');
+const startBtn = document.getElementById('start-btn');
+const startRecordsEl = document.getElementById('start-records');
+const startStatsEl = document.getElementById('start-stats');
+const clearRecordsBtn = document.getElementById('clear-records-btn');
+const gameOverRecordsEl = document.getElementById('gameover-records');
+const recordMessageEl = document.getElementById('record-message');
+const recordForm = document.getElementById('record-form');
+const recordNameInput = document.getElementById('record-name');
+const gameOverTableEl = document.getElementById('gameover-table');
+const gameOverStatsEl = document.getElementById('gameover-stats');
+
+let pendingRecord = null; // récord de la partida terminada, aún sin guardar
+
+function toCount(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+// Lee el Top 5 descartando cualquier dato corrupto
+function loadRecords() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(RECORDS_KEY)); } catch (e) {}
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(r => r && toCount(r.score))
+    .map(r => ({
+      name: typeof r.name === 'string' && r.name.trim() ? r.name.slice(0, 12) : DEFAULT_NAME,
+      score: toCount(r.score),
+      lines: toCount(r.lines),
+      level: toCount(r.level) || 1,
+      date: typeof r.date === 'string' ? r.date : '',
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_RECORDS);
+}
+
+function loadStat(key) {
+  try { return toCount(localStorage.getItem(key)); } catch (e) { return 0; }
+}
+
+function saveStat(key, value) {
+  if (value <= loadStat(key)) return;
+  try { localStorage.setItem(key, String(value)); } catch (e) {}
+}
+
+// Se llama en cada bloqueo. Las marcas se guardan al momento para no perderlas al reiniciar
+function updateCombo(cleared) {
+  combo = cleared ? combo + 1 : 0;
+  maxCombo = Math.max(maxCombo, combo);
+  saveStat(BEST_COMBO_KEY, maxCombo);
+  saveStat(MAX_LINES_KEY, lines);
+}
+
+// Posición (desde 0) que ocuparía la puntuación en el Top 5, o -1 si no entra
+function recordRank(records, points) {
+  if (points <= 0) return -1;
+  const rank = records.filter(r => r.score >= points).length;
+  return rank < MAX_RECORDS ? rank : -1;
+}
+
+function renderRecords(container, records, highlight) {
+  container.textContent = '';
+  if (!records.length) {
+    const empty = document.createElement('p');
+    empty.className = 'records-empty';
+    empty.textContent = 'Todavía no hay récords';
+    container.appendChild(empty);
+    return;
+  }
+  const table = document.createElement('table');
+  table.className = 'records-table';
+  const addRow = (cells, tag) => {
+    const tr = document.createElement('tr');
+    for (const text of cells) {
+      const cell = document.createElement(tag);
+      cell.textContent = text;
+      tr.appendChild(cell);
+    }
+    table.appendChild(tr);
+    return tr;
+  };
+  addRow(['#', 'Nombre', 'Puntos', 'Líneas', 'Nivel', 'Fecha'], 'th');
+  records.forEach((r, i) => {
+    const date = new Date(r.date);
+    const tr = addRow([
+      i + 1,
+      r.name,
+      r.score.toLocaleString(),
+      r.lines,
+      r.level,
+      Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('es'),
+    ], 'td');
+    if (i === highlight) tr.classList.add('highlight');
+  });
+  container.appendChild(table);
+}
+
+function statsText() {
+  return `Mejor combo: ${loadStat(BEST_COMBO_KEY)} · Líneas máximas: ${loadStat(MAX_LINES_KEY)}`;
+}
+
+function renderStartScreen() {
+  renderRecords(startRecordsEl, loadRecords());
+  startStatsEl.textContent = statsText();
+}
+
+function showGameOverRecords() {
+  const records = loadRecords();
+  const rank = recordRank(records, score);
+  pendingRecord = rank < 0 ? null : { score, lines, level, date: new Date().toISOString() };
+  gameOverStatsEl.textContent = statsText();
+  recordMessageEl.textContent = pendingRecord ? `¡Entraste en el Top ${MAX_RECORDS}! Puesto #${rank + 1}` : '';
+  recordForm.classList.toggle('hidden', !pendingRecord);
+  gameOverTableEl.classList.toggle('hidden', !!pendingRecord);
+  if (pendingRecord) {
+    recordNameInput.value = DEFAULT_NAME;
+    // diferido: la tecla que terminó la partida no debe actuar sobre el campo
+    setTimeout(() => {
+      recordNameInput.focus();
+      recordNameInput.select();
+    }, 0);
+  } else {
+    renderRecords(gameOverTableEl, records);
+  }
+  gameOverRecordsEl.classList.remove('hidden');
+}
+
+function hideGameOverRecords() {
+  pendingRecord = null;
+  gameOverRecordsEl.classList.add('hidden');
+}
+
+recordForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!pendingRecord) return;
+  const name = recordNameInput.value.trim().slice(0, 12) || DEFAULT_NAME;
+  const entry = { name, ...pendingRecord };
+  const records = loadRecords();
+  const rank = recordRank(records, entry.score);
+  if (rank >= 0) {
+    records.splice(rank, 0, entry);
+    records.length = Math.min(records.length, MAX_RECORDS);
+    try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (err) {}
+  }
+  pendingRecord = null;
+  if (rank < 0) recordMessageEl.textContent = ''; // otra pestaña llenó el Top 5 mientras tanto
+  recordForm.classList.add('hidden');
+  renderRecords(gameOverTableEl, records, rank);
+  gameOverTableEl.classList.remove('hidden');
+});
+
+// Evita que las teclas de juego aún pulsadas al terminar la partida alteren el nombre
+recordNameInput.addEventListener('keydown', e => {
+  const heldKey = e.repeat && e.code !== 'Backspace' && e.code !== 'Delete';
+  const leadingSpace = e.code === 'Space' && recordNameInput.selectionStart === 0;
+  if (heldKey || leadingSpace) e.preventDefault();
+});
+
+startBtn.addEventListener('click', () => {
+  startBtn.blur();
+  startScreen.classList.add('hidden');
+  init();
+});
+
+clearRecordsBtn.addEventListener('click', () => {
+  clearRecordsBtn.blur();
+  if (!confirm('¿Borrar todos los récords?')) return;
+  try {
+    [RECORDS_KEY, BEST_COMBO_KEY, MAX_LINES_KEY].forEach(key => localStorage.removeItem(key));
+  } catch (e) {}
+  renderStartScreen();
+});
+
 document.addEventListener('keydown', e => {
+  if (!current || e.target.tagName === 'INPUT') return; // pantalla de inicio o campo de texto
   if (e.code === 'KeyP') { togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
@@ -321,5 +511,5 @@ try { savedTheme = localStorage.getItem('tetris-theme'); } catch (e) {}
 const initialTheme = savedTheme ||
   (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 
-init();
+renderStartScreen();
 applyTheme(initialTheme);

@@ -219,3 +219,122 @@ kbd {
 #theme-btn:hover {
   border-color: var(--accent);
 }
+
+/* ---- Pantalla de inicio y récords ---- */
+#start-screen {
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+#start-screen.hidden {
+  display: none;
+}
+
+/* el botón de tema sigue accesible sobre la pantalla de inicio */
+.wrapper:has(#start-screen:not(.hidden)) #theme-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.start-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.records.hidden,
+.records .hidden,
+#record-form.hidden {
+  display: none;
+}
+
+#record-message {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+#record-message:empty {
+  display: none;
+}
+
+#record-form {
+  display: flex;
+  gap: 8px;
+}
+
+#record-name {
+  width: 150px;
+  background: var(--kbd-bg);
+  color: var(--text);
+  border: 1px solid var(--kbd-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.records-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  background: var(--surface);
+}
+
+.records-table th,
+.records-table td {
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: pre;
+}
+
+.records-table th {
+  color: var(--label);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.records-table tr.highlight td {
+  background: var(--accent);
+  color: var(--btn-text);
+  font-weight: 700;
+}
+
+.records-empty,
+.records-stats {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.records-btn {
+  background: var(--accent);
+  color: var(--btn-text);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.records-btn:hover {
+  background: var(--accent-hover);
+}
+
+.records-btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+  font-size: 12px;
+}
+
+.records-btn-danger:hover {
+  background: var(--kbd-bg);
+}

@@ -17,6 +17,7 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
+  - [Récords](#récords)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -42,6 +43,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Tabla de récords local**: Top 5 con nombre del jugador, mejor combo y líneas máximas (ver [Récords](#récords)).
 
 ---
 
@@ -88,6 +90,15 @@ Después abre `http://localhost:8000` en el navegador.
 
 ---
 
+## Récords
+
+- Al abrir el juego aparece la **pantalla de inicio** con el Top 5, el mejor combo, las líneas máximas, el botón **Jugar** y el botón **Borrar records** (pide confirmación).
+- Al terminar la partida, si la puntuación (mayor que 0) entra en el Top 5, se pide tu nombre (máximo 12 caracteres, por defecto `Jugador`) y la fila nueva aparece resaltada. Si reinicias sin guardar, la puntuación se descarta.
+- Un **combo** es el número de piezas fijadas consecutivas que limpian al menos una línea.
+- Todo se guarda en `localStorage` (`tetris-records`, `tetris-best-combo`, `tetris-max-lines`); no sale del navegador.
+
+---
+
 ## Cómo funciona
 
 El juego se compone de tres archivos que cooperan:
@@ -98,7 +109,8 @@ Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
-- Un overlay para los estados **PAUSA** y **GAME OVER**.
+- Un overlay para los estados **PAUSA** y **GAME OVER** (este último con la tabla de récords).
+- Una pantalla de inicio `#start-screen` con los récords y el botón **Jugar**.
 - Un botón `#theme-btn` para alternar entre modo oscuro y claro (se guarda en `localStorage`; por defecto sigue la preferencia del sistema).
 
 ### 2. `style.css`
@@ -122,6 +134,8 @@ Contiene toda la lógica del juego. A grandes rasgos:
 ### Flujo del juego
 
 ```
+carga de la página → pantalla de inicio → botón "Jugar"
+        ↓
 init()
   ├─ createBoard()                  → matriz vacía
   ├─ next = randomPiece()
