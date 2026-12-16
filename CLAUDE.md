@@ -12,7 +12,7 @@ Vanilla JavaScript Tetris (HTML5 Canvas + CSS). No dependencies, no build step, 
 
 ## Architecture
 
-All game logic lives in a single script, `game.js` (loaded as a classic script from `index.html`, `'use strict'`). `index.html` defines the DOM it looks up by id (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`); renaming an id there requires updating the lookups at the top of `game.js`.
+All game logic lives in a single script, `game.js` (loaded as a classic script from `index.html`, `'use strict'`). `index.html` defines the DOM it looks up by id (`board`, `next-canvas`, `score`, `lines`, `level`, `overlay`, `overlay-title`, `overlay-score`, `restart-btn`, plus the pause menu's `pause-menu`, `resume-btn`, `pause-restart-btn`, `controls-btn`, `pause-controls`, `start-level`); renaming an id there requires updating the lookups at the top of `game.js`.
 
 Key design points:
 - **Global mutable state**: `board`, `current`, `next`, `score`, `lines`, `level`, `paused`, `gameOver`, etc. are module-level `let`s, reset by `init()` (which is also the restart handler).
@@ -20,5 +20,6 @@ Key design points:
 - **Game loop**: `loop(ts)` is a `requestAnimationFrame` loop that accumulates `dropAccum` and applies gravity when it exceeds `dropInterval`, then redraws. Pause and game over stop it via `cancelAnimationFrame(animId)`; unpausing restarts it with a fresh `lastTime`.
 - **Piece lifecycle**: `lockPiece()` → `merge()` → `clearLines()` (updates lines/score/level/`dropInterval`) → `spawn()` (promotes `next`, ends the game if the new piece collides).
 - **Rotation**: `rotateCW` plus horizontal wall kicks `[0, -1, 1, -2, 2]` in `tryRotate()`.
-- **Scoring**: `LINE_SCORES` × level; soft drop +1 per cell, hard drop +2 per cell. Level = `floor(lines/10)+1`; `dropInterval = max(100, 1000 - (level-1)*90)`.
-- **Input**: a single `keydown` listener (arrows, `X` rotate, `Space` hard drop, `P` pause) that calls `updateHUD()` after every key.
+- **Scoring**: `LINE_SCORES` × level; soft drop +1 per cell, hard drop +2 per cell. Level = `max(gameStartLevel, floor(lines/10)+1)`; `dropInterval = intervalForLevel(level) = max(100, 1000 - (level-1)*90)`.
+- **Input**: a single `keydown` listener (arrows, `X` rotate, `Space` hard drop, `P`/`Escape` pause) that calls `updateHUD()` after every game key. While paused, keys go to `handleMenuKey()` instead; after closing the menu, game keys are ignored for `RESUME_GUARD_MS`.
+- **Pause menu**: `#pause-menu` is separate from the game-over `#overlay`. `startLevel` (selector, stored in `tetris-start-level`) is copied into `gameStartLevel` by `init()`, so changing it only affects the next game.
